@@ -4,8 +4,304 @@ Harnessing small language model agents to execute geospatial data science workfl
 
 
 ## Interface
-## Agent Loop
+
+llama.cpp python bindings
+
+## Agent Design
+
+### Reading
+
+
+#### [Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
+
+#### [Executable Code Actions Elicit Better LLM Agents](https://arxiv.org/abs/2402.01030)
+
+#### [Reflexion: Language Agents with Verbal Reinforcement Learning](https://arxiv.org/abs/2303.11366) 
+
+#### [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629)
+
 ## Model Integration
-## Memory & Context
-## Tool & Action System
+
+### Qwen
+
+Qwen3.6 35B A3B
+
+### Gemma
+
+Gemma 4 26B A4B
+
+### GLM
+
+GLM-4.7-Flash
+
+### Llama
+
+Llama-3.2-3B-Instruct
+
+### DeepSeek
+
+DeepSeekMoE 16B
+DeepSeek-V2-Lite
+
+### Nvidia
+
+NVIDIA-Nemotron 3.5 Lightning 30B A3B
+
+
+
+## Harness Design
+
+### Reading
+
+
+
+#### [What makes a harness a harness: necessary and sufficient conditions for an agent harness](https://arxiv.org/pdf/2606.10106)
+
+
+#### [Better Harnesses, Smaller Models: Building 90% Cheaper Agents via Automated Harness Adaptation](https://arxiv.org/pdf/2607.08938)
+
+- Small language models (SLMs) offer cheap alternative to Large language models (LLMs)
+  - but are not designed for frontier LLM harnesses
+- "Much of the task difficulty is shared across instances and can be lifted from the model into the harness via tailored instructions, tools, and orchestration loops"
+- Experiment is to map agent failures to harness adaptation strategies
+  - and build a harness optimizer that automatically discovers effective adaptations from failure trajectories
+
+**Agent Failure Modes**
+- failures in agentic task outcomes come from one or more local failures in the trajectory
+  - e.g. a budget approval agent
+    - that approves invalid requests 
+      - may have selected the wrong tool at one step
+      - violated a policy instructino at another
+      - relied on an incorrect assumption
+      - etc.
+      
+    _Local failure modes_ organized by the capabilities they imply
+        - indexing failures by capability allows us to link local failures to underlying learned functions
+          - that may have broken down...
+            - and to the adaptations likely to address them...
+    
+    
+    1. *tool use* : tool abuse and invalid usage
+    
+    2. *knowledge*: without demonstrations
+       - the model relies on its pre-training/fine-tuning and interactions in the supplied environment
+
+    
+    3. *instruction-following*: model violates system or user instructions
+    
+    4. *long-context*: model fails to retrieve and use information from a long trajectory/horizon
+    
+    5. *planning*: model cannot decompose a task
+       - high-level goal into sub-goals
+       - choose an effective next action
+       - verify its plan after new observations
+    
+**Agent Adaptation Strategies**
+    - adaptations grouped by the harness component they modify
+        - context adaptations change what information is presented to the model
+        - tool adaptations change the actions available to the model
+        - agent loop adaptations change the control logic around the model inference
+        
+    1. *context adaptations*: shape the context a model acts on
+       - including system prompts, user prompts, tool descriptions, memory, and other observable files and db
+       a. *adding context*
+           - helps with _knowledge_ gaps w/ implicitness in instructions
+           - _planning_ receives explicitness
+           - _tool use_ receives more detailed tool descriptions and demonstrations
+           - _instruction-following_ is emphasized by reinforcing key constraints
+       b. *managing context*: adding context greatens the burden of context and complexity
+           - to prevent overwhelming SLMs common strategies are used
+             1. revealing context progressively
+             2. offloading contexts into external storage
+             3. compressing contexts with summaries
+             4. pruning irrelevant observations
+             5. separating contexts into distinct components (like multi agents)
+             
+    2. *tool adaptations*: reshape the action space an agent operates in
+       - MCP servers, CLI tools, executable scripts, agent skills
+       
+       a. *creating tools*: mitigates _tool use_ gap
+           - wraps recurring complex tool use patterns and sequences
+             - into simpler interfaces for easy support and stable tool use
+           - it assists _knowledge_ and _planning_ gaps
+             - by encoding domain information and plans into the tool creation
+           - enforces certain constraints programmatically to bolster _instruction-following_
+           - provides more compact tool observations over _long-context_
+       b. *manage tools*: tool selection
+           - tailoring a tool use schema
+             - we make tools more intuitive and easier to use
+             
+    3. *agent loop adaptations*: adapt the agent loop design to mitigate failures
+       - from a model's actions and accumulating context
+       
+       a. *instrumenting code*: mitigates the unreliablility of the agent loop
+           - adding deterministic checks that own stop conditions on the loop 
+             - e.g. before or after the tool call
+           - by enforcing some constraints programmatically we bolster _instruction-following_
+             - this is referred to as _symbolic guardrails_ to catch unsafe behaviors
+       b. *orchestrating agents*: beyond single-agent limitations
+           - helps for _long-context_ problems to have multiple agents
+       c. *trade-offs of harness adaptations*
+           - adding context is effective
+             - the more complex the harness can lead to more complex failures
+             - growing context complexity dampens context management and instruction-following
+           - managing context relieves model
+             - generalized context may lead to failures in exploration
+           - creating tools provide stable scaffolds
+             - but increase tool use failure
+           - orchestrating agents increase inference and agent management
+               
+             
+**SLM Harness Adaptation**
+    - mitigating SLM shortcomings with harness engineering
+      - note that adapting is challenging in such a large design space
+      - the optimal adaptation requires trial and error
+      
+    - "harness design should also be automated as a search problem"
+      - [driven by data and evaluation rather than manual trial and error]
+      - in contrast to human-knowledge-based methods falling short of general methods
+        - leveraging search and learning
+        
+    **proposal includes automated harness optimzation and a meta-agent powered harness optimizer**
+        - that automates search for identifying (effective) agent harnesses
+        
+    1. instantiate a search space given an  `agent framework` for constructing [domain] agents
+       - constrain the agent to a concrete set of editable components:
+         - `contexts` are task instructions, demonstrations, skills, amd dynamic contexts on-demand
+         - `tools` are primitive tools (file editing, bash, browser), custom tools, custom scripts
+         - `hooks` are custom scripts that trigger on some tool or action event
+         - `context management` are external file systems and context compaction utilities
+         - `sub-agents` are custom agents with dedicated components
+         
+    2. develop an optimization loop that samples a harness and evaluates it
+       - diagnoses failures and proposes new harnesses
+         - and evaluates the harnesses
+         
+        a. sample and eval a harness
+            - a pool of tried harnesses and validation scores
+            
+        b. diagnose failures and propose new harness
+            - change harness components
+              - e.g. add a tool, or reusable skill
+          _context for decision-making_
+           - task trajectories
+             - annotated with outcome signals
+           - current harness
+           - search memory
+             - summary of past proposals
+           - design-space documentation
+             - specs that ref available harness components
+         c. validate and save
+             - evaluate it on the same sampled batch of training instances
+               - observe if there improvement
+             - if improved then its added to the pool after a full eval is ran on the validation set
+
+
+
+
+#### [Harness Engineering Can Make Small Language Models Explore Like Large Language Models](https://openreview.net/forum?id=VHjhq6vui2)
+
+  **Axum, a harness that gives on language model separate roles**
+    - an orchestrator plans and delegates
+      - workers execute the analysis and report back
+        - a goal-holding agent outside the execution context alone can declare the analysis complete
+        
+ *gaps in deciding the correct analytical path*
+    1. an agent can lose sight of the end goal
+    2. a model stops when it feels it has done sufficient work
+    3. a harness does not explore like a human analyst
+    
+   _does harness architecture change the degree to a model examines possibly analytical trajectories?_
+    yes, with a qualification. Axum covered much more of the human-analyst move space than the best same-model baseline, but that number includes all worker counts and the baselines stop at a smaller token budget. Coverage increases with the number of workers and then saturates after three, and the gain is stable in a union-of-k repeated-sampling control at matched token budgets. At a truly matched budget the difference is small and not significant, so we do not claim that the harness structure alone is better at equal compute 
+  _does a SLM with a deliberate harness outpeform a LLM with a plain baseline harness?_
+    the small model through Axum reached 51.9% of the human move space, above the 44.4% of the best harness on the near-frontier model. We report that as descriptive only, because the comparison changed the model and the harness together.
+    
+   *agents of fate architecture*
+   1. don't interfere with the model
+   2. accept one input
+   3. operate across all analysis types
+   4. make exploration the goal
+      
+   "*Moira* holds the goal from user request and `COMMANDMENTS.md` holding general anaylsis principles for all harnesses, and Moira makes principles for the dataset from it. She alone declares the analysis complete"
+
+   ...
+
+
+## Agent Memory
+
+
+### Reading
+
+#### [Cognitive Architectures for Language Agents](https://arxiv.org/abs/2309.02427) 
+
+#### [MemGPT: Towards LLMs as Operating Systems](https://arxiv.org/abs/2310.08560) 
+
+#### [Generative Agents: Interactive Simulacra of Human Behavior](https://arxiv.org/abs/2304.03442) 
+
+
+
+
+
+### Persistent Memory
+
+## Tool Use
+
+### Reading
+
+#### [Toolformer: Language Models Can Teach Themselves to Use Tools](https://arxiv.org/abs/2302.04761)
+
+#### [Gorilla: Large Language Model Connected with Massive APIs](https://arxiv.org/abs/2305.15334)
+
+
+### Context Tools
+
+### Perception Tools
+
+
+    
+## Single-Agent & Multi-Agent Orchestration
+
+### Reading
+
+#### [DSPy: Compiling Declarative Language Model Calls into Self-Improving Pipelines](https://arxiv.org/abs/2310.03714)
+
+#### [HarnessTax: How Much Does the Harness Matter for Coding Agents?](https://arena.ai/blog/coding-agents-harness-tax) 
+
+#### [Towards a Science of Scaling Agent Systems](https://arxiv.org/pdf/2512.08296)
+
+
+
+
+## Evaluation & Benchmark
+
+### Reading
+
+#### [Establishing Best Practices for Building Rigorous Agentic Benchmarks](https://arxiv.org/abs/2507.02825)
+
+#### [tinyBenchmarks: evaluating LLMs with fewer examples](https://arxiv.org/abs/2402.14992)
+
+#### [Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)
+
+
+
+
+## Optimization
+
+### Reading
+
+#### [GEPA: Reflective Prompt Evolution Can Outperform Reinforcement Learning](https://arxiv.org/abs/2507.19457)
+
+#### [Optimizing Instructions and Demonstrations for Multi-Stage Language Model Programs](https://arxiv.org/abs/2406.11695)
+
+
+#### [Small Language Models for Efficient Agentic Tool Calling: Outperforming Large Models with Targeted Fine-tuning](https://arxiv.org/abs/2512.15943)
+
+## Agent Data
+
+### Reading 
+
+
 ## Safety & Permissions
+
+Won't worry about this, as there is no current plan to install this harness in a scenario where privacy is at-risk.
+    
