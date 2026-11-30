@@ -306,6 +306,8 @@ NVIDIA-Nemotron 3.5 Lightning 30B A3B
 
 ## Agent Memory
 
+<img width="727" height="237" alt="image" src="https://github.com/user-attachments/assets/a42b54a5-877a-4ee5-9923-8fdbb732fd28" />
+
 
 ### Reading
 
