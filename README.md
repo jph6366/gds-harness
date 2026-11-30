@@ -54,6 +54,74 @@ NVIDIA-Nemotron 3.5 Lightning 30B A3B
 ### Reading
 
 
+#### [Rethinking the Evaluation of Harness Evolution for Agents](https://arxiv.org/pdf/2607.12227)
+    - The goal is to make explicit whether performance gains reflect reusable harness improvement
+    - or test-time discovery over the evaluated tasks
+      
+    - Given a fixed agent policy, a task distribution, and a compute budget,
+      - each method is specified by what it updates and what feedback it observes
+    - We consider four methods: 
+    
+1. **parallel sampling**
+       - generates multiple trajectories in parallel from the policy using a fixed harness
+         - K trajectories expand the action space to improve likelihood of a correct trajectory
+           - relies on model self-selection to choose best candidate among sampled solutions
+           - or with (unit test cases) verifiable signals that are used to select the final response
+2. **sequential refinement**
+       - allocates the budget to depth
+         - each interaction that extends the task horizon
+           - builds on the last trajectory
+       - the model leverages prior reasoning
+         - and explores alternative solution paths to guide refinement in subsequent turns
+         
+       - sample the first trajetory based on the prompt
+         - we condition the next trajectory on the previous one
+         - letting the agent reflect on and revise its prior attempt
+           - using the same fixed harness
+
+
+3. **harness evolution**
+   - retains the iterative loop of sequential refinement 
+     - but allocate budget to the harness surrounding the policy
+       - rather than to tracjectories alone
+     - and optimize across a task distribution rather than fitting to one task
+     
+ - a batch of tasks is drawn and experience initialized with them is tored
+   - sampling _m_ rollouts per task under current harness
+     - each round contributes a piece of evidence
+ - a meta agent drives the search
+   - reads an observation of accumulated store and emits the next harness
+     - starting from a seed harness
+       - search optimizes the harness toward success on the task distribution, or on a held-out set
+   
+ - we select the harness in the store with the highest aggrregate outcome
+   - estimated on the task batch or a held-out set
+
+
+
+4. **harness scaling**
+
+    - a harness level of analogue of test-time scaling
+      - whereas harness evolution aims to improve a harness across a set of tasks and produce a reusable design
+        - harness scaling adapts the harness for a single evaluation instance by
+          - by allocating additional inference budget to harness revision
+
+    **"viewed as instance-guided harness adaptation, in contrast to dataset-guided harness evolution**
+
+
+![](harnessmethodframework.png)
+
+
+- Experiments on Terminal-Bench show that it fails to outperform test-time scaling baselines under a matched budget, and that its gains generalize poorly beyond the search tasks. 
+- Further experiments show that long-horizon games are a promising setting for automatic harness evolution
+  - as they are difficult enough,
+    - rely heavily on adaptation to out-of-distribution dynamics,
+      - and provide granular feedback by design. 
+      
+- These findings suggest that current evidence for automatic harness evolution
+  - should be interpreted with caution, 
+    - and highlight the need to identify the settings in which it is genuinely helpful
+
 
 #### [What makes a harness a harness: necessary and sufficient conditions for an agent harness](https://arxiv.org/pdf/2606.10106)
 
@@ -226,6 +294,15 @@ NVIDIA-Nemotron 3.5 Lightning 30B A3B
 
    ...
 
+### Implementation
+
+- Test-time Scaling of Tool & Context Adaptations
+  - GDAL vs. JuliaEarth vs. GeoPandas
+  - C vs. Julia vs. Python
+
+- Automatic Harness Evolution of Agent Loop Adaptations
+  - VLM vs. Coder vs. Coordinator
+
 
 ## Agent Memory
 
@@ -292,7 +369,6 @@ NVIDIA-Nemotron 3.5 Lightning 30B A3B
 #### [GEPA: Reflective Prompt Evolution Can Outperform Reinforcement Learning](https://arxiv.org/abs/2507.19457)
 
 #### [Optimizing Instructions and Demonstrations for Multi-Stage Language Model Programs](https://arxiv.org/abs/2406.11695)
-
 
 #### [Small Language Models for Efficient Agentic Tool Calling: Outperforming Large Models with Targeted Fine-tuning](https://arxiv.org/abs/2512.15943)
 
