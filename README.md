@@ -311,6 +311,9 @@ NVIDIA-Nemotron 3.5 Lightning 30B A3B
 
 #### [Cognitive Architectures for Language Agents](https://arxiv.org/abs/2309.02427) 
 
+<img width="1584" height="770" alt="image" src="https://github.com/user-attachments/assets/fbc6314a-87b2-47ac-90b9-bce0b170d219" />
+
+
 #### [MemGPT: Towards LLMs as Operating Systems](https://arxiv.org/abs/2310.08560) 
 
 #### [Generative Agents: Interactive Simulacra of Human Behavior](https://arxiv.org/abs/2304.03442) 
