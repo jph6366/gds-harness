@@ -308,6 +308,7 @@ NVIDIA-Nemotron 3.5 Lightning 30B A3B
 
 <img width="727" height="237" alt="image" src="https://github.com/user-attachments/assets/a42b54a5-877a-4ee5-9923-8fdbb732fd28" />
 
+> Agents’ action spaces can be divided into internal memory accesses and external interactions with the world. Reasoning and retrieval actions are used to support planning.
 
 ### Reading
 
