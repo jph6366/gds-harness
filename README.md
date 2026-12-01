@@ -4,14 +4,24 @@ Harnessing small language model agents to execute geospatial data science workfl
 
 
 ## Interface
-
+    
 llama.cpp python bindings
+
+Julia/Python REPL
 
 ## Agent Design
 
 ### Reading
 
 
+#### [Recursive Language Models](https://www.alphaxiv.org/pdf/2512.24601)
+
+**Recursive Language Models (RLMs)**
+- a general inference paradigm
+  - that treats long prompts as part of an external environment
+    - and allows the LLM to programmatically examine, decompose, and recursively call itself
+      - over snippets of the prompt
+#### [Understanding the planning of LLM agents: A survey](https://arxiv.org/pdf/2402.02716)
 #### [Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
 
 #### [Executable Code Actions Elicit Better LLM Agents](https://arxiv.org/abs/2402.01030)
@@ -24,12 +34,13 @@ llama.cpp python bindings
 #### [GISclaw: An Open-Source LLM-Powered Agent System for Full-Stack Geospatial Analysis](https://www.researchgate.net/profile/Han_Jinzhen/publication/403306746_GISclaw_An_Open-Source_LLM-Powered_Agent_System_for_Full-Stack_Geospatial_Analysis/links/69cf8480ac38122875660605/GISclaw-An-Open-Source-LLM-Powered-Agent-System-for-Full-Stack-Geospatial-Analysis.pdf)
 
 <img width="1487" height="655" alt="image" src="https://github.com/user-attachments/assets/45451824-420a-4ae2-93b7-7495e55044e6" />
+
 > GISClaw, an open-source agent system that integrates an LLM reasoning core with a persistent Python sandbox, a comprehensive suite of open-source GIS libraries, and a web-based interactive interface for full-stack geospatial analysis spanning vector, raster, and tabular data.
 
 
 <img width="790" height="553" alt="image" src="https://github.com/user-attachments/assets/8c541cd5-4109-4ac5-8a3d-5c1a1fc53b9e" />
-> GISClaw implements two pluggable agent architectures--a Single Agent ReAct loop and a Dual Agent Plan-Execute-Replan pipeline--and supports six heterogenous LLM backends...
 
+> GISClaw implements two pluggable agent architectures--a Single Agent ReAct loop and a Dual Agent Plan-Execute-Replan pipeline--and supports six heterogenous LLM backends...
 
 > Through three key engineering innovations--Schema Analysis bridging the task-data information gap, Domain Knowledge injection for domain-specific workflows, and an Error Memory mechanism for intelligent self-correction--GISClaw achieves up to 96% task success on *GEOANALYSTBENCH*
 
@@ -74,33 +85,233 @@ llama.cpp python bindings
     
   <img width="3468" height="2231" alt="image" src="https://github.com/user-attachments/assets/84d06ebe-9ef3-4799-975a-e08b8e872940" />
 
+
+#### [GeoMMBench and GeoMMAgent: Toward Expert-Level Multimodal Intelligence in Geoscience and Remote Sensing](https://arxiv.org/pdf/2604.08896)
+
+**GeoMMAgent** follows a *plan-execute-evaluate* paradigm comprising three stages
+  1. Planning
+    a. unified coordinator uses input to formulate a (executable) plan
+      - specifiying subgoals
+      - required tools or agents
+      - scheduling strategies for execution order and dependencies
+  3. Multi-Agent Execution
+     a. coordinator dispatches subtasks (based on execution plan)
+     b. specialized agent(s) responsible for retrieval, perception, and reasoning
+     c. each agent operates with domain-specific tools and returns structured outputs
+       - e.g. object-detection, geospatial reasoning models
+     d. coordinator aggregates results into an interpretable, evidence-based response 
+  5. Self-Evaluation
+     a. reviews the reasoning trace and generated answer
+       - verifying consistency and correctness against the original plan
+         - if plan is invalidated then selective re-execution refinement is triggered
+        
+- **Specialized tool library and core capabilities** is defined as 3 core geospatial capabilities that reflect human expert cognition for geospatial analysis
+  1. *knowledge* handles the retrieval and synthesis of external information
+    - e.g. integrated multiple search engines (wikipedia, google, etc.) for general knowledge acquisition
+    - e.g. for multimodal retrieval to match collected image-text information with input image-query pair
+  2. *perception* tools include object detection, scene classification, and land use and land cover segmentation
+    - trained with supervised learning on domain datasets
+    - optimized for geospatial perception tasks
+  3. *reasoning* tools consist of multimodal large language models that generate contextual insights or intermediate reasoning steps from image-text pairs to support final answer generation
+
+
+<img width="1130" height="417" alt="image" src="https://github.com/user-attachments/assets/b794cd00-978e-4b5f-9eb4-de53dd48c2d5" />
+  - given image-query pair as input,
+    - the system dynamically decomposes complex problems into structured subgoals,
+      - assigns them to specialized agents,
+        - and integrates their outputs into a coherent final answer
+
+
+#### [Spatial CoT: a spatial concept transformation guided LLM reasoning framework for complex geospatial question answering](https://www.tandfonline.com/doi/full/10.1080/13658816.2026.2696352#abstract)
+
+
+
+#### [GeoJSON agents: a multi-agent LLM architecture forgeospatial analysis—function calling vs. code generation](https://www.tandfonline.com/doi/full/10.1080/20964471.2026.2615511#abstract)
+
+#### [OGSAgent: an MCP-based multi-agent collaboration framework for intelligent GIServices](https://www.tandfonline.com/doi/full/10.1080/13658816.2026.2715051)
+
+
+
+
+
+### Implementation
+
+- Recursive Language Models
+  - Persistent IPython REPL
+    - PrimeAgent runtime
+  - Persistent IJulia REPL
+    - PrimeAgent runtime + JuliaSession (julia-mcp)
+
+### Runnable local RLM
+
+`harness.py` exposes the `rlm-minimal` Python and Julia REPL adapters in this
+project. The root model and recursive Python sub-queries use the local
+`llama-cpp-python` model; no OpenAI endpoint is called. A single RLM instance
+keeps its REPL state across task completions. Python is the default backend;
+Julia uses the language-neutral REPL session protocol and `julia-mcp` only as
+its process transport.
+
+Both REPLs expose `llm_query(prompt)` for concise sub-RLM calls through the
+configured local root model. The Julia adapter bridges this callback over an
+authenticated loopback connection, reinstalls it after reset, and shuts it down
+when the session closes; the RLM itself remains independent of MCP details.
+
+Install the project dependencies and run the default DABStep task:
+
+```bash
+uv sync
+uv run gds-harness --agent rlm --language python --task-ids 30
+```
+
+The project resolves `llama-cpp-python` from its explicit Vulkan wheel index.
+Run `uv sync` to install the Vulkan build used to offload model weights to the
+AMD GPU.
+
+The runner defaults to `--n-gpu-layers -1` (offload all available layers) and
+fails early if GPU offload was requested but the installed llama.cpp build lacks
+a GPU backend. `--n-gpu-layers 0` is an explicit CPU-only override.
+
+Run a small, objectively checked DABStep subset and write its report:
+
+```bash
+uv run gds-harness --agent rlm --language python \
+  --task-ids 30 31 32 33 34 \
+  --report results/benchmark_subset.md
+```
+
+The public task rows do not contain answer keys. The report therefore identifies
+its score as a derived, non-official score: references are computed independently
+from the public `payments.csv`, using fraud-rate comparison, missing-cell/total-cell
+percentage, missing-column labels, and distinct non-empty email/IP counts.
+
+### Additional geospatial benchmark subsets
+
+The runner can load task metadata from local benchmark checkouts when available,
+then fetch missing task metadata and selected task assets from pinned public
+sources. Downloads are cached under `~/.cache/gds_cache_dir/task_data` (or
+`$CACHE_DIR/task_data`). Only requested task data is downloaded, with a default
+per-task limit of 512 MiB.
+
+Install the optional Python geospatial readers for vector and raster tasks:
+
+```bash
+uv sync --extra benchmark-geo
+```
+
+Run one-task subsets and write a separate Markdown report for each benchmark:
+
+```bash
+uv run gds-harness --benchmark GeoAnalystBench --task-ids 9 \
+  --report results/geoanalystbench_subset.md
+uv run gds-harness --benchmark GeoBenchX \
+  --report results/geobenchx_subset.md
+uv run gds-harness --benchmark KramaBench --task-ids environment-easy-1 \
+  --report results/kramabench_subset.md
+uv run gds-harness --benchmark GABench --task-ids 9 \
+  --report results/gabench_subset.md
+uv run gds-harness --benchmark Earth-Bench-V2 --task-ids 101 \
+  --max-data-mb 512 --report results/earth_bench_v2_subset.md
+```
+
+`GeoAnalystBench` and `GeoBenchX` task tables come from pinned GitHub
+revisions, preferring the sibling repository checkouts. KramaBench workloads
+and data are read from the local checkout or the pinned Hugging Face dataset.
+GABench tasks, task 9's reference output, and GIS data are read from the pinned
+`zhangdw/GABench` Hugging Face artifact mirror. Earth-Bench-V2 task metadata
+and selected assets are read from its pinned Hugging Face revision. GeoAnalystBench
+and the selected GeoBenchX control task have no directly comparable answer key;
+their reports therefore show `N/A` rather than infer a score. KramaBench's
+numeric-exact tasks and Earth-Bench-V2's multiple-choice tasks use their
+published annotations. GABench task 9 is compared with its published CSV result,
+normalizing fraction and percentage forms. `GeoAgentBench` is accepted as an
+alias for `GABench`.
+
+Run a custom Julia geospatial instruction over local files:
+
+```bash
+uv run gds-harness --agent rlm --language julia \
+  --question "Inspect the data and summarize its CRS, extent, and geometry types." \
+  --data-path /path/to/data.gpkg
+```
+
+Julia prompts prioritize Julia standard libraries, GeoIO.jl, and GeoStats.jl.
+They require checking the active project and verifying installed APIs before use;
+the runner does not silently install Julia packages. Julia plot files saved in
+the run output directory are passed through the same output handler as Python
+plots.
+
+Metalhead.jl is an optional Julia/Flux route for pretrained vision-language
+inference ([official docs](https://fluxml.ai/Metalhead.jl/stable/)). The
+`--vlm-backend metalhead` option uses the documented
+`Qwen/Qwen3.5-0.8B` model and processor through a Julia REPL. It requires
+`Metalhead`, `FileIO`, `ImageIO`, `ImageCore`, and `HuggingFaceTokenizers` to be
+installed in the selected Julia project; the harness checks for them but does
+not install them. Its Hugging Face model cache is placed under the external
+models directory above. Metalhead adds image perception/description, not
+geospatial file I/O or spatial analysis, which remain the responsibility of
+GeoIO.jl and GeoStats.jl.
+
+```bash
+uv run gds-harness --agent rlm --language julia \
+  --question "Analyze the supplied geospatial data and save any generated plot under output_dir." \
+  --data-path /path/to/data.gpkg \
+  --enable-vlm --vlm-backend metalhead
+```
+
+#### Optional local VLM plot feedback
+
+The VLM analyzes plots locally and returns alt text plus concrete visual
+improvement suggestions to the agent loop. It is not loaded unless `--enable-vlm`
+is supplied. The default model files are stored outside this repository at
+`/media/jphardee/82615e34-d3fd-42b4-a7a6-06a31aab319d/models`:
+
+- `Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf`
+- `mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf`
+
+```bash
+uv run gds-harness --agent rlm --language python \
+  --question "Plot the distribution in the supplied table and explain it." \
+  --data-path /path/to/table.csv --enable-vlm
+```
+
+The loop is: user task -> local LLM planning/code action -> persistent Python or
+Julia REPL -> captured stdout/stderr and generated images -> optional local VLM
+description/suggestions -> processed text fed back to the RLM -> final answer.
+`--reset-between-tasks` clears the REPL after each task; otherwise state is reused
+until the harness closes it.
+
 ## Model Integration
 
 ### Qwen
 
-Qwen3.6 35B A3B
+
+unsloth/Qwen3.6-35B-A3B-GGUF
+ggml-org/Qwen3.6-35B-A3B-GGUF
+Qwen/Qwen1.5-7B-Chat-GGUF
+
 
 ### Gemma
-
-Gemma 4 26B A4B
+unsloth/gemma-4-26B-A4B-it-GGUF
+ggml-org/gemma-4-26B-A4B-it-GGUF
 
 ### GLM
-
-GLM-4.7-Flash
-
+unsloth/GLM-4.7-Flash-GGUF
+ggml-org/GLM-4.7-Flash-GGUF
+    
 ### Llama
 
-Llama-3.2-3B-Instruct
+unsloth/Llama-3.2-3B-Instruct-GGUF
 
 ### DeepSeek
 
-DeepSeekMoE 16B
-DeepSeek-V2-Lite
+mradermacher/deepseek-moe-16b-base-GGUF
+
+RichardErkhov/deepseek-ai_-_DeepSeek-V2-Lite-gguf
 
 ### Nvidia
 
-NVIDIA-Nemotron 3.5 Lightning 30B A3B
-
+unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF
+ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF
 
 
 ## Harness Design
@@ -370,6 +581,8 @@ NVIDIA-Nemotron 3.5 Lightning 30B A3B
 
 ### Reading
 
+
+#### [Memory Matters: The Need to Improve Long-Term Memory in LLM Agents](https://ojs.aaai.org/index.php/AAAI-SS/article/view/27688)
 #### [Cognitive Architectures for Language Agents](https://arxiv.org/abs/2309.02427) 
 
 <img width="1584" height="770" alt="image" src="https://github.com/user-attachments/assets/fbc6314a-87b2-47ac-90b9-bce0b170d219" />
@@ -394,12 +607,58 @@ NVIDIA-Nemotron 3.5 Lightning 30B A3B
 #### [Gorilla: Large Language Model Connected with Massive APIs](https://arxiv.org/abs/2305.15334)
 
 
-### Context Tools
-
-### Perception Tools
 
 
-    
+### Implementation
+
+- Source Cooperative MCP Server
+
+- *tool adaptations*: reshape the action space an agent operates in
+       - MCP servers, CLI tools, executable scripts, agent skills
+         a. *creating tools*: mitigates _tool use_ gap
+           - wraps recurring complex tool use patterns and sequences
+             - into simpler interfaces for easy support and stable tool use
+           - it assists _knowledge_ and _planning_ gaps
+             - by encoding domain information and plans into the tool creation
+           - enforces certain constraints programmatically to bolster _instruction-following_
+           - provides more compact tool observations over _long-context_
+       b. *manage tools*: tool selection
+           - tailoring a tool use schema
+             - we make tools more intuitive and easier to use
+ 
+- **Specialized tool library and core capabilities** is defined as 3 core geospatial capabilities that reflect human expert cognition for geospatial analysis
+  - *knowledge* handles the retrieval and synthesis of external information
+    - e.g. integrated multiple search engines (wikipedia, google, etc.) for general knowledge acquisition
+    - e.g. for multimodal retrieval to match collected image-text information with input image-query pair
+  - *perception* tools include object detection, scene classification, and land use and land cover segmentation
+    - trained with supervised learning on domain datasets
+    - optimized for geospatial perception tasks
+  - *reasoning* tools consist of multimodal large language models that generate contextual insights or intermediate reasoning steps from image-text pairs to support final answer generation
+
+
+- **Adaptive workflow planning and tool creation**
+   - real-time data exploration and task logic planning to structure data and contextualize tasks
+   - upon tool creation and task execution
+     - it leverages domain-specific geoscience knowledge for result verification
+       - and iteratively optimizes the synthesized tools
+   - confronted with diverse data and tasks
+     - agent synthesizes code-probing tools
+       - to perceive metadata and spatio-temporal-modal characteristics of multi-source data in real-time
+   - conditioned on data insights and task context
+     - agent structures the task execution into a DAG
+       
+- **Open-ended tool and knowledge integration**
+   - incorporates tool and knowledge integration
+     - agent leverages these resources to enable dynamic planning and real-time tool synthesis
+       - adapting to heterogenous data and complex tasks
+   - integrates specialized functions and templates
+     - for multi-source data acquisition and preprocessing
+     - for multi-paradigm feature extraction
+     - for multi-dimensional geospatial analysis
+ 
+- **Package Constraint** prevent an agent from generating code from non-existing and uncurated dependencies
+
+
 ## Single-Agent & Multi-Agent Orchestration
 
 ### Reading
@@ -425,7 +684,7 @@ NVIDIA-Nemotron 3.5 Lightning 30B A3B
 
 
 
-
+    
 ## Optimization
 
 ### Reading
@@ -436,12 +695,17 @@ NVIDIA-Nemotron 3.5 Lightning 30B A3B
 
 #### [Small Language Models for Efficient Agentic Tool Calling: Outperforming Large Models with Targeted Fine-tuning](https://arxiv.org/abs/2512.15943)
 
+
+#### [GeoGPT: An assistant for understanding and processing geospatial tasks](https://www.sciencedirect.com/science/article/pii/S1569843224003303)
+
 ## Agent Data
 
 ### Reading 
 
-
+#### [An autonomous GIS agent framework for geospatial data retrieval](https://www.tandfonline.com/doi/epdf/10.1080/17538947.2025.2458688?needAccess=true)
+    
 ## Safety & Permissions
 
 Won't worry about this, as there is no current plan to install this harness in a scenario where privacy is at-risk.
     
+        
