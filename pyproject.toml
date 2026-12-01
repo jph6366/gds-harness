@@ -1,0 +1,43 @@
+[project]
+name = "gds-harness"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "jph6366", email = "jphardee@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "dotenv>=0.9.9",
+    "filelock>=4.2.10",
+    "huggingface-hub>=2.4.0",
+    "llama-cpp-python>=0.3.36",
+    "matplotlib>=3.8",
+    "mcp>=1.0,<2.0",
+    "numpy>=2.5.4",
+    "openai>=1.0",
+    "pandas>=2.2",
+    "pyarrow>=26.0.1",
+    "rich>=13.0",
+]
+
+[project.optional-dependencies]
+benchmark-geo = [
+    "geopandas>=1.0",
+    "rasterio>=1.4",
+]
+
+[project.scripts]
+gds-harness = "gds_harness:main"
+
+[tool.uv.sources]
+llama-cpp-python = { index = "llama-vulkan" }
+
+[[tool.uv.index]]
+name = "llama-vulkan"
+url = "https://abetlen.github.io/llama-cpp-python/whl/vulkan"
+explicit = true
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
